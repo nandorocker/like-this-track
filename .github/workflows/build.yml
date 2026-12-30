@@ -1,0 +1,42 @@
+name: Build Alfred workflow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+
+      - name: Build package
+        run: ./build.sh
+
+      - name: Test the bundled dependencies and workflow
+        run: |
+          package_dir="$(mktemp -d)"
+          trap 'rm -rf "$package_dir"' EXIT
+          unzip -tq dist/like-this-track.alfredworkflow
+          unzip -q dist/like-this-track.alfredworkflow -d "$package_dir"
+          /bin/zsh -n "$package_dir/notificator"
+          PYTHONPATH="$package_dir/lib" python -m unittest discover -s tests -v
+          cd "$package_dir"
+          python -I -c 'import runpy; assert runpy.run_path("like_this_track.py")["DEPENDENCIES_INSTALLED"]'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: like-this-track
+          path: dist/like-this-track.alfredworkflow
+          if-no-files-found: error

@@ -53,18 +53,13 @@
 				<key>escaping</key>
 				<integer>102</integer>
 				<key>script</key>
-				<string># Alfred passes the output of script 1 as $1
-full_output="$1"
+				<string>output="${1:-}"
+case "$output" in
+    *'|'*) title="${output%%|*}"; message="${output#*|}" ;;
+    *) title="Like This Track"; message="$output" ;;
+esac
 
-# Use awk to split the string by the pipe delimiter
-# -F'|' sets the field separator to |
-# '{print $1}' prints the first field
-# '{print $2}' prints the second field
-arg1=$(echo "$full_output" | awk -F'|' '{print $1}')
-arg2=$(echo "$full_output" | awk -F'|' '{print $2}')
-
-# Now you can use arg1 and arg2 in your notificator command
-sh notificator --title "$arg1" --message "$arg2"</string>
+/bin/zsh ./notificator --title "$title" --message "${message:-The workflow returned no result. Check the Alfred debugger.}"</string>
 				<key>scriptargtype</key>
 				<integer>1</integer>
 				<key>scriptfile</key>
@@ -87,8 +82,7 @@ sh notificator --title "$arg1" --message "$arg2"</string>
 				<key>escaping</key>
 				<integer>126</integer>
 				<key>script</key>
-				<string>#!/bin/bash
-python3 like_this_track.py</string>
+				<string>exec python3 like_this_track.py</string>
 				<key>scriptargtype</key>
 				<integer>0</integer>
 				<key>scriptfile</key>
@@ -111,7 +105,7 @@ python3 like_this_track.py</string>
 				<key>keyword</key>
 				<string>likeit</string>
 				<key>subtext</key>
-				<string>Like Currently Playing Song on Spotify</string>
+				<string>Like or Unlike the Currently Playing Spotify Track</string>
 				<key>text</key>
 				<string>Like This Track</string>
 				<key>withspace</key>
@@ -127,14 +121,14 @@ python3 like_this_track.py</string>
 	</array>
 	<key>readme</key>
 	<string># 🎵 Like This Track - Alfred Workflow
-Like the currently playing song on Spotify.
+Like or unlike the currently playing song on Spotify.
 
 ## Setup
 1. Create a Spotify app at https://developer.spotify.com/dashboard
-2. Configure `CLIENT_ID` and `CLIENT_SECRET` in Alfred workflow settings
-3. Install dependencies: `pip install spotipy`
+2. Add `http://127.0.0.1:8888/callback` to its redirect URIs.
+3. Configure `CLIENT_ID` and `CLIENT_SECRET` in Alfred workflow settings.
 
-Usage: Type `likeit` in Alfred</string>
+Type `likeit` in Alfred and approve Spotify access in your browser when prompted.</string>
 	<key>uidata</key>
 	<dict>
 		<key>C82B5846-EC34-4B57-9E25-F93703427A61</key>

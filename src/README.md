@@ -1,23 +1,12 @@
-# Like This Track - Spotify Alfred Workflow
+# Like This Track
 
-Quickly like or unlike the currently playing track on Spotify with a simple keyword.
+Toggle the like status of the currently playing Spotify song with the `likeit` keyword.
 
 ## Setup
 
-Create a Spotify app:
+1. Create or select an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+2. Add `http://127.0.0.1:8888/callback` to its redirect URIs.
+3. Enter the app's `CLIENT_ID` and `CLIENT_SECRET` in Alfred's workflow configuration.
+4. Play a Spotify song, run `likeit`, and approve Spotify access in your browser when prompted.
 
-1. Go to [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Click "Create an App"
-3. Copy your `Client ID` and `Client Secret`
-4. Add `http://localhost:8888/callback` as a redirect URI
-
-Configure the Workflow's Configuration with your Spotify credentials.
-
-## Usage
-
-Toggle the like status of the currently playing Spotify track via the `likeit` keyword.
-
-![Like this track workflow](images/likeit.png)
-
-* <kbd>↩</kbd> Toggle like status of current track.
-
+![Like This Track in Alfred](images/likeit.png)

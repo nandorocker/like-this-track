@@ -4,73 +4,57 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an Alfred workflow for macOS that likes the currently playing track on Spotify. The project consists of:
+An Alfred workflow for macOS that toggles whether the currently playing Spotify track is in the user's Liked Songs (like if unliked, unlike if liked). Typing `likeit` in Alfred runs the script and shows the result as a notification.
 
-- A Python script (`like_this_track.py`) that uses the Spotify API via spotipy
-- An Alfred workflow configuration (`info.plist`) that triggers the script
-- Shell scripts for execution and notifications
-- A custom notification system using the `notificator` script
+## Layout
+
+- `src/like_this_track.py`: the workflow script (Spotify auth, `toggle_track`, error handling). Prints `title|message` for the notification step.
+- `src/info.plist`: Alfred workflow definition (keyword `likeit`, script step, notification step).
+- `src/notificator`: zsh script that builds and shows a notification helper app. It caches the app in `alfred_workflow_cache` and rebuilds only when the icons or script change.
+- `src/icon.png`, `icon-16.png`, `icon-32.png`: workflow and notification icons.
+- `build.sh`: builds `dist/like-this-track.alfredworkflow`.
+- `requirements.lock`: hash-pinned pure-Python wheels that `build.sh` unpacks into the package's `lib/`.
+- `src/requirements.txt`: dependencies for local development.
+- `tests/test_like_this_track.py`: unit tests. `tests/clear_cache.py` and `tests/debug_env.py` are diagnostic scripts, not tests.
+- `.github/workflows/build.yml`: CI that builds the package and runs the tests against the unpacked bundle.
 
 ## Development Setup
 
-### Initial Setup
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r src/requirements.txt
 ```
 
-### Running the Script
+Python 3.9 or later is required.
+
+### Common commands
+
 ```bash
-# Direct execution
-source venv/bin/activate
-python3 like_this_track.py
-
-# Via shell script wrapper
-./run_spotify_liker.sh
+python -m unittest discover -s tests -v   # run tests (from the repo root)
+./build.sh                                # build dist/like-this-track.alfredworkflow
+./build.sh clean                          # remove the built package
+python tests/debug_env.py                 # check local config without printing secrets
+python tests/clear_cache.py               # remove Alfred's Spotify token cache
+python tests/clear_cache.py --checkout    # remove the checkout's token cache instead
 ```
 
-## Architecture
+### Running the script from a checkout
 
-### Core Components
-- **like_this_track.py**: Main Python script that handles Spotify API authentication and track liking
-- **config.json**: Contains Spotify API credentials (CLIENT_ID, CLIENT_SECRET, REDIRECT_URI)
-- **run_spotify_liker.sh**: Shell wrapper that activates venv and runs the Python script
-- **notificator**: Custom macOS notification script for Alfred workflows
-- **info.plist**: Alfred workflow configuration defining keyword trigger "likeit" and workflow steps
-
-### Workflow Flow
-1. User types "likeit" in Alfred
-2. Alfred executes the main script via shell wrapper
-3. Script gets current track from Spotify API and adds it to user's liked songs
-4. Success notification is displayed via notificator
-
-### Dependencies
-- **spotipy**: Python library for Spotify Web API
-- **python-dotenv**: For loading environment variables from .env file
-- **Alfred 4+**: Required for workflow execution
-- **macOS**: Required for notification system and Alfred
-
-## Spotify API Configuration
-
-The script requires Spotify API credentials in a `.env` file:
-- `CLIENT_ID`: Spotify app client ID
-- `CLIENT_SECRET`: Spotify app client secret  
-- `REDIRECT_URI`: OAuth redirect URI (typically http://localhost:8888/callback)
-
-Create a `.env` file in the project root with:
-```
-CLIENT_ID=your_spotify_client_id
-CLIENT_SECRET=your_spotify_client_secret
-REDIRECT_URI=http://localhost:8888/callback
+```bash
+python src/like_this_track.py
 ```
 
-Required Spotify API scopes: `user-library-modify user-read-playback-state`
+Without a bundled `lib/`, the script loads `.env` from the repo root and re-executes itself under `venv/bin/python` if it isn't already running there.
 
-## Alfred Workflow Structure
+## Spotify configuration
 
-The workflow uses keyword "likeit" and consists of two main actions:
-1. Execute Python script to like current track
-2. Display notification with track information
+- `CLIENT_ID` and `CLIENT_SECRET` come from Alfred's workflow configuration, or from a `.env` file in the repo root when running from a checkout.
+- `REDIRECT_URI` is optional and defaults to `http://127.0.0.1:8888/callback`. Spotify requires a loopback IP, not `localhost`, and the URI must be registered in the Spotify app.
+- Scopes: `user-library-modify user-read-playback-state user-library-read`.
+- The token cache is `.spotify_cache` in `alfred_workflow_data` (a checkout falls back to `src/`). A cache from an older version is migrated automatically.
 
-The workflow is packaged as `dist/Like This Track.alfredworkflow` for distribution.
+## Notes
+
+- `dist/`, `venv/`, `.env` and `.spotify_cache` are gitignored.
+- Do not commit credentials or token caches.
