@@ -1,55 +1,33 @@
 #!/usr/bin/env python3
-"""
-Debug script to check if .env file is being read properly
-"""
+"""Check local Spotify configuration without printing credential values."""
 import os
-from dotenv import load_dotenv
+from pathlib import Path
+import sys
+from urllib.parse import urlsplit
 
-print("=== Debug: Environment Variables ===")
+from dotenv import dotenv_values
 
-# Load environment variables from .env file
-print("Loading .env file...")
-load_dotenv()
 
-# Check if required environment variables are set
-required_vars = ['CLIENT_ID', 'CLIENT_SECRET', 'REDIRECT_URI']
-for var in required_vars:
-    value = os.getenv(var)
-    if value:
-        if var == 'REDIRECT_URI':
-            print(f"{var}: {value}")
-        else:
-            # Mask sensitive data
-            print(f"{var}: {value[:8]}...{value[-4:]}")
-    else:
-        print(f"ERROR: {var} not found!")
+repo = Path(__file__).resolve().parents[1]
+config = {**dotenv_values(repo / ".env"), **os.environ}
+print(f"Python: {sys.executable}")
 
-print("\n=== Debug: SpotifyOAuth Configuration ===")
+missing = False
+for name in ("CLIENT_ID", "CLIENT_SECRET"):
+    configured = bool(config.get(name))
+    print(f"{name}: {'configured' if configured else 'missing'}")
+    missing |= not configured
 
-from spotipy.oauth2 import SpotifyOAuth
-
-# Create auth manager to see what it's actually using
-auth_manager = SpotifyOAuth(
-    client_id=os.getenv('CLIENT_ID'),
-    client_secret=os.getenv('CLIENT_SECRET'),
-    redirect_uri=os.getenv('REDIRECT_URI'),
-    scope='user-library-modify user-read-playback-state user-library-read',
-    cache_path=".spotify_cache",
-    show_dialog=False,
-    open_browser=False  # Don't open browser for debugging
-)
-
-print(f"Auth Manager Redirect URI: {auth_manager.redirect_uri}")
-print(f"Auth Manager Client ID: {auth_manager.client_id[:8]}...{auth_manager.client_id[-4:]}")
-
-# Generate auth URL to see what it looks like
-auth_url = auth_manager.get_authorize_url()
-print(f"\nGenerated Auth URL: {auth_url}")
-
-# Check if the URL contains 127.0.0.1 or localhost
-if "127.0.0.1" in auth_url:
-    print("✅ Auth URL correctly uses 127.0.0.1")
-elif "localhost" in auth_url:
-    print("❌ Auth URL still uses localhost - this is the problem!")
+redirect = config.get("REDIRECT_URI")
+if not redirect:
+    print("REDIRECT_URI: using the workflow default")
+    valid_redirect = True
 else:
-    print("⚠️  Auth URL doesn't contain expected redirect URI")
+    try:
+        uri = urlsplit(redirect)
+        valid_redirect = uri.scheme == "http" and uri.hostname == "127.0.0.1" and bool(uri.port)
+    except ValueError:
+        valid_redirect = False
+    print(f"REDIRECT_URI: {'custom loopback callback' if valid_redirect else 'expected http://127.0.0.1:<port>/callback'}")
+
+sys.exit(0 if valid_redirect and not missing else 1)
